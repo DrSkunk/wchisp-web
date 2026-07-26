@@ -61,8 +61,11 @@ export class ChipDatabase {
 
   find(chipId: number, deviceType: number): Chip | undefined {
     for (const family of this.families) {
-      if ((family.deviceType & 0xff) !== (deviceType & 0xff)) continue;
+      const familyDeviceTypeMatch = (family.deviceType & 0xff) === (deviceType & 0xff);
       for (const variant of family.variants) {
+        if (!familyDeviceTypeMatch && (variant.deviceType & 0xff) !== (deviceType & 0xff)) {
+              continue;
+        }
         const ids = variant.altChipIds === '*' ? [] : variant.altChipIds ?? [];
         if (variant.altChipIds === '*' || variant.chipId === chipId || ids.includes(chipId)) {
           return mergeFamilyChip(family, variant);

@@ -44,14 +44,23 @@ This produces a `dist/` folder built with [Rolldown](https://rolldown.rs/):
 A minimal browser test app is included in `test-site/` so you can quickly validate WebUSB/Web Serial flows against real hardware.
 
 ```bash
+npm run build
 npm run serve
 ```
 
 Then open `http://localhost:8294` and:
 
 - Connect with **WebUSB** or **Web Serial**
-- Read config
-- Select a firmware file (`.bin`, `.hex`, `.elf`) and run flash
+- Inspect device information and decoded configuration registers
+- Flash or verify a firmware file (`.bin`, `.hex`, `.ihex`, `.elf`), or erase code flash
+- Reset configuration, enable debug, unprotect, or reset the device where supported
+- Download, write, or erase EEPROM/data flash on devices that advertise its size
+
+The site asks for confirmation before destructive actions. Enabling debug or
+resetting configuration can change boot and protection settings; back up the
+device first. Data writes start at address 0 and do not erase data first.
+Raw configuration writes and changing a connected device's baud rate remain
+library-only operations.
 
 > **Note:** Browser hardware APIs need `localhost` or HTTPS. You need to have interacted with the page first before you can request a device. If you are using WebUSB, you may need to install a WinUSB-compatible driver on Windows like [Zadig](https://zadig.akeo.ie/).
 
@@ -104,6 +113,9 @@ configuration definitions and do not support this operation.
 
 The built-in database recognizes CH32V305, CH32V307, CH32H417QEU6, CH582,
 CH584, and CH592, including the upstream CH58x and CH59x device types.
+
+To verify firmware without writing it, call `await isp.verifyFirmware(file)`.
+It uses the same address and padding rules as `flash()`.
 
 ## Protocol coverage
 

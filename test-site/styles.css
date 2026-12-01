@@ -27,6 +27,7 @@ body {
   max-width: 980px;
   margin: 0 auto;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
 }
 
@@ -41,6 +42,7 @@ header p {
 }
 
 .panel {
+  min-width: 0;
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -77,15 +79,30 @@ button.ghost {
   color: var(--accent);
 }
 
+button.danger {
+  border-color: var(--danger);
+  background: #fff;
+  color: var(--danger);
+}
+
 button:disabled {
   opacity: 0.55;
   cursor: not-allowed;
+}
+
+button:focus-visible,
+input:focus-visible,
+summary:focus-visible {
+  outline: 3px solid #78a7ff;
+  outline-offset: 2px;
 }
 
 label {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  flex-wrap: wrap;
+  max-width: 100%;
 }
 
 .check {
@@ -99,6 +116,31 @@ input[type="number"] {
   width: 110px;
 }
 
+input[type="file"] {
+  max-width: 100%;
+}
+
+.hint {
+  margin: 10px 0 0;
+  color: var(--subtle);
+  font-size: 0.9rem;
+}
+
+summary {
+  margin-top: 12px;
+  cursor: pointer;
+  color: var(--accent);
+}
+
+.details {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  background: var(--bg);
+  border-radius: 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .status,
 .log {
   margin: 0;
@@ -108,10 +150,8 @@ input[type="number"] {
   padding: 12px;
   max-height: 260px;
   overflow: auto;
-}
-
-.log {
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .error {

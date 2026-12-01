@@ -99,6 +99,31 @@ test('program rejects nonzero and missing statuses, including finalization', asy
   await assert.rejects(connectedFlasher(dataFinal).writeData(new Uint8Array(1)), /program 0x1 rejected.*0x46/);
 });
 
+test('standalone firmware verification starts the ISP key and does not program', async () => {
+  const transport = new MockTransport([[0x70], [0]]);
+  const flasher = connectedFlasher(transport);
+  await flasher.verifyFirmware(new Uint8Array([1, 2]), { pad: false });
+  assert.deepEqual(transport.requests.map(req => req[0]), [CMD.ISP_KEY, CMD.VERIFY]);
+  assert.equal(transport.requests[1].length, 10);
+
+  const invalid = new MockTransport([]);
+  await assert.rejects(connectedFlasher(invalid).verifyFirmware({
+    data: new Uint8Array([1]), baseAddress: 0x1000, format: 'bin', segments: [],
+  }), /starting at address 0/);
+  assert.equal(invalid.requests.length, 0);
+
+  const empty = new MockTransport([]);
+  await assert.rejects(connectedFlasher(empty).verifyFirmware(new Uint8Array()), /Firmware image is empty/);
+  assert.equal(empty.requests.length, 0);
+
+  const emptyFlash = new MockTransport([]);
+  await assert.rejects(connectedFlasher(emptyFlash).flash(new Uint8Array()), /Firmware image is empty/);
+  assert.equal(emptyFlash.requests.length, 0);
+
+  const mismatch = new MockTransport([[0x70], [1]]);
+  await assert.rejects(connectedFlasher(mismatch).verifyFirmware(new Uint8Array([1]), { pad: false }), /Verify failed/);
+});
+
 test('enableDebug writes upstream defaults and verifies the debug value', async () => {
   const chip = new ChipDatabase().find(0x84, 0x16);
   const readBack = configPayload([0xdd, 0x0f, 0xff, 0x4f]);

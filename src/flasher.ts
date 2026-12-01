@@ -146,10 +146,7 @@ export class WchIspFlasher {
   async flash(input: Uint8Array | string | FirmwareImage | File, options: FlashOptions = {}): Promise<ConnectedChip> {
     const info = await this.ensureConnected(options.progress);
     if (options.unprotect) await this.unprotect(false, options.progress);
-    const image = await this.normalizeFirmware(input);
-    const baseAddress = options.baseAddress ?? image.baseAddress;
-    if (baseAddress !== 0) throw new Error(`Only images starting at address 0 are directly flashable; got base address 0x${baseAddress.toString(16)}`);
-    const data = options.pad === false ? image.data : padToSector(image.data);
+    const data = await this.firmwareData(input, options);
     if (options.erase !== false) await this.eraseCode(data.length, 'bytes', options.progress);
     await this.beginIspKey();
     await this.writeCode(data, options.progress);
@@ -158,6 +155,17 @@ export class WchIspFlasher {
       await this.verifyCode(data, options.progress);
     }
     if (options.reset !== false) await this.reset(1, options.progress);
+    return info;
+  }
+
+  async verifyFirmware(
+    input: Uint8Array | string | FirmwareImage | File,
+    options: Pick<FlashOptions, 'pad' | 'progress' | 'baseAddress'> = {},
+  ): Promise<ConnectedChip> {
+    const info = await this.ensureConnected(options.progress);
+    const data = await this.firmwareData(input, options);
+    await this.beginIspKey();
+    await this.verifyCode(data, options.progress);
     return info;
   }
 
@@ -305,6 +313,17 @@ export class WchIspFlasher {
 
   private async ensureConnected(progress?: Progress): Promise<ConnectedChip> {
     return this.info ?? this.connect(progress);
+  }
+
+  private async firmwareData(
+    input: Uint8Array | string | FirmwareImage | File,
+    options: Pick<FlashOptions, 'pad' | 'baseAddress'>,
+  ): Promise<Uint8Array> {
+    const image = await this.normalizeFirmware(input);
+    if (image.data.length === 0) throw new Error('Firmware image is empty');
+    const baseAddress = options.baseAddress ?? image.baseAddress;
+    if (baseAddress !== 0) throw new Error(`Only images starting at address 0 are directly flashable; got base address 0x${baseAddress.toString(16)}`);
+    return options.pad === false ? image.data : padToSector(image.data);
   }
 
   private async normalizeFirmware(input: Uint8Array | string | FirmwareImage | File): Promise<FirmwareImage> {

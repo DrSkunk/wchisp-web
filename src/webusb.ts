@@ -81,7 +81,12 @@ export class WebUsbTransport implements Transport {
   async open(): Promise<void> {
     if (!this.device.opened) await this.device.open();
     if (!this.device.configuration || this.device.configuration.configurationValue !== this.options.configurationValue) {
-      await this.device.selectConfiguration(this.options.configurationValue);
+      try {
+        await this.device.selectConfiguration(this.options.configurationValue);
+      } catch (error) {
+        const detail = error instanceof Error ? error.message : String(error);
+        throw Object.assign(new Error(`Failed to select USB configuration ${this.options.configurationValue}; is the bootloader running? ${detail}`), { cause: error });
+      }
     }
     this.validateEndpoints();
     await this.device.claimInterface(this.options.interfaceNumber);

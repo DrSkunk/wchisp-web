@@ -10,7 +10,7 @@
     <main class="layout">
       <header>
         <h1>wchisp-web Test Site</h1>
-        <p>Connect over WebUSB or Web Serial, inspect chip info, and run a basic flash flow.</p>
+        <p>Connect over WebUSB or Web Serial to inspect and program a WCH device.</p>
       </header>
 
       <section class="panel">
@@ -18,7 +18,7 @@
         <div class="row">
           <button id="connect-usb">Connect WebUSB</button>
           <button id="connect-serial">Connect Web Serial</button>
-          <button id="disconnect" class="ghost">Disconnect</button>
+          <button id="disconnect" class="ghost" disabled>Disconnect</button>
         </div>
         <div class="row options">
           <label>
@@ -26,29 +26,72 @@
             <input id="baud" type="number" value="115200" min="9600" step="1" />
           </label>
         </div>
+        <pre id="device-info" class="details">No device connected.</pre>
       </section>
 
       <section class="panel">
-        <h2>Actions</h2>
+        <h2>Firmware</h2>
         <div class="row options">
           <label>
             Firmware file
-            <input id="firmware" type="file" accept=".bin,.hex,.elf" />
+            <input id="firmware" type="file" accept=".bin,.hex,.ihex,.elf" />
           </label>
         </div>
         <div class="row">
-          <button id="read-config">Read Config</button>
-          <button id="flash">Flash</button>
+          <button id="flash" disabled>Flash</button>
+          <button id="verify-firmware" class="ghost" disabled>Verify Firmware</button>
+          <button id="erase-code" class="danger" disabled>Erase Code Flash</button>
+        </div>
+        <div class="row options">
           <label class="check"><input id="erase" type="checkbox" checked />Erase</label>
           <label class="check"><input id="verify" type="checkbox" checked />Verify</label>
           <label class="check"><input id="reset" type="checkbox" checked />Reset</label>
-          <label class="check"><input id="unprotect" type="checkbox" />Unprotect</label>
+          <label class="check"><input id="unprotect" type="checkbox" disabled />Unprotect</label>
         </div>
+        <p class="hint">Flash writes from address 0. Erase Code Flash erases the entire advertised code flash.</p>
+      </section>
+
+      <section class="panel">
+        <h2>Configuration and Device</h2>
+        <div class="row">
+          <button id="read-config" class="ghost" disabled>Read Config</button>
+          <button id="reset-config" class="danger" disabled>Reset Config</button>
+          <button id="enable-debug" class="danger" disabled>Enable Debug</button>
+          <button id="unprotect-device" class="danger" disabled>Unprotect</button>
+          <button id="reset-device" class="ghost" disabled>Reset Device</button>
+        </div>
+        <p id="debug-hint" class="hint">Connect a supported device to enable debugging.</p>
+        <p class="hint">Reset Config and Enable Debug can change boot and protection settings.</p>
+        <details>
+          <summary>Configuration registers and raw bytes</summary>
+          <pre id="config-info" class="details">No configuration read.</pre>
+        </details>
+      </section>
+
+      <section class="panel">
+        <h2>EEPROM / Data Flash</h2>
+        <p id="data-hint" class="hint">Connect a device with advertised EEPROM/data flash support.</p>
+        <div class="row options">
+          <label>
+            Bytes to read
+            <input id="data-length" type="number" min="1" step="1" disabled />
+          </label>
+          <button id="read-data" class="ghost" disabled>Download Data</button>
+          <button id="erase-data" class="danger" disabled>Erase Data</button>
+        </div>
+        <div class="row options">
+          <label>
+            Binary data file
+            <input id="data-file" type="file" accept=".bin,application/octet-stream" disabled />
+          </label>
+          <button id="write-data" class="danger" disabled>Write Data</button>
+        </div>
+        <p class="hint">Reads and writes start at address 0. Writing does not erase data first.</p>
       </section>
 
       <section class="panel">
         <h2>Status</h2>
-        <pre id="status" class="status">Idle</pre>
+        <pre id="status" class="status" role="status" aria-live="polite">Idle</pre>
       </section>
 
       <section class="panel">

@@ -19,6 +19,7 @@ For local development of this repository:
 ```bash
 npm install
 npm run build
+npm test
 ```
 
 This produces a `dist/` folder built with [Rolldown](https://rolldown.rs/):
@@ -89,6 +90,20 @@ const transport = await WebSerialTransport.request({ baudRate: 115200 });
 const isp = new WchIspFlasher(transport);
 await isp.flash(new Uint8Array(await firmwareFile.arrayBuffer()));
 ```
+
+## Debug configuration
+
+`await isp.enableDebug()` enables debugging on supported CH58x and CH59x devices.
+Like upstream's enable-debug operation, it resets the chip's configuration
+registers to their defaults before setting the debug value. This can change
+write protection and other configuration settings. The operation reads the
+registers back and reports an error if the debug value cannot be verified.
+Unsupported chips return an error rather than writing configuration.
+The legacy `0x18` CH582/CH592 identifications retain their previous
+configuration definitions and do not support this operation.
+
+The built-in database recognizes CH32V305, CH32V307, CH32H417QEU6, CH582,
+CH584, and CH592, including the upstream CH58x and CH59x device types.
 
 ## Protocol coverage
 

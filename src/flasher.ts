@@ -18,9 +18,12 @@ import {
   commandVerify,
   commandWriteConfig,
   hex,
+  hexByte,
   ispKeyChecksum,
   makeXorKey,
   padToSector,
+  readLe32,
+  Response,
   xorWithKey,
 } from './protocol.js';
 import { assertOk, transfer, Transport } from './transport.js';
@@ -166,11 +169,13 @@ export class WchIspFlasher {
       const xored = xorWithKey(chunk, key);
       const resp = await transfer(this.transport, commandProgram(address, xored), 300);
       assertOk(resp, `program 0x${address.toString(16)}`);
+      assertProgramStatus(resp, address);
       address += chunk.length;
       progress?.({ phase: 'write', done: address, total: data.length, address });
     }
     const finalResp = await transfer(this.transport, commandProgram(address, new Uint8Array()), 300);
     assertOk(finalResp, `program final 0x${address.toString(16)}`);
+    assertProgramStatus(finalResp, address);
   }
 
   async verifyCode(data: Uint8Array, progress?: Progress): Promise<void> {
@@ -232,20 +237,49 @@ export class WchIspFlasher {
     }
     const finalResp = await transfer(this.transport, commandProgram(address, new Uint8Array()), 300);
     assertOk(finalResp, `data_program final 0x${address.toString(16)}`);
+    assertProgramStatus(finalResp, address);
   }
 
   async resetConfig(registers?: ConfigRegister[]): Promise<void> {
     const info = await this.ensureConnected();
     const regs = registers ?? info.chip?.configRegisters ?? [];
+    await this.writeRegisterDefaults(regs, false);
+  }
+
+  async enableDebug(): Promise<void> {
+    const info = await this.ensureConnected();
+    const regs = info.chip?.configRegisters ?? [];
+    if (!regs.some(reg => reg.enableDebug !== undefined)) {
+      throw new Error('Chip does not advertise an enable-debug configuration');
+    }
+    await this.writeRegisterDefaults(regs, true);
+    const readBack = await this.readConfig(CFG_MASK_RDPR_USER_DATA_WPR);
+    for (const reg of regs) {
+      if (reg.enableDebug === undefined) continue;
+      if (readBack.length < 2 + reg.offset + 4) {
+        throw new Error(`read_config response too short to verify register ${reg.name}`);
+      }
+      if (readLe32(readBack, 2 + reg.offset) !== (reg.enableDebug >>> 0)) {
+        throw new Error(`Failed to verify debug configuration in register ${reg.name}`);
+      }
+    }
+  }
+
+  private async writeRegisterDefaults(registers: ConfigRegister[], enableDebug: boolean): Promise<void> {
     const rawResp = await transfer(this.transport, commandReadConfig(CFG_MASK_RDPR_USER_DATA_WPR));
     assertOk(rawResp, 'read_config');
+    if (rawResp.payload.length < 2) throw new Error('read_config response too short for configuration registers');
     const raw = rawResp.payload.slice(2);
-    for (const reg of regs) {
-      if (reg.reset === undefined || raw.length < reg.offset + 4) continue;
-      raw[reg.offset] = reg.reset & 0xff;
-      raw[reg.offset + 1] = (reg.reset >>> 8) & 0xff;
-      raw[reg.offset + 2] = (reg.reset >>> 16) & 0xff;
-      raw[reg.offset + 3] = (reg.reset >>> 24) & 0xff;
+    for (const reg of registers) {
+      const value = enableDebug ? reg.enableDebug ?? reg.reset : reg.reset;
+      if (value === undefined) continue;
+      if (!Number.isInteger(reg.offset) || reg.offset < 0 || raw.length < reg.offset + 4) {
+        throw new Error(`read_config response too short for register ${reg.name} at offset ${reg.offset}`);
+      }
+      raw[reg.offset] = value & 0xff;
+      raw[reg.offset + 1] = (value >>> 8) & 0xff;
+      raw[reg.offset + 2] = (value >>> 16) & 0xff;
+      raw[reg.offset + 3] = (value >>> 24) & 0xff;
     }
     await this.writeConfig(CFG_MASK_RDPR_USER_DATA_WPR, raw);
   }
@@ -278,6 +312,12 @@ export class WchIspFlasher {
     if (typeof input === 'object' && 'data' in input && 'segments' in input) return input as FirmwareImage;
     return parseFirmware(input as Uint8Array | string);
   }
+}
+
+function assertProgramStatus(response: Extract<Response, { ok: true }>, address: number): void {
+  const status = response.payload[0];
+  if (status === undefined) throw new Error(`program 0x${address.toString(16)} returned no status`);
+  if (status !== 0) throw new Error(`program 0x${address.toString(16)} rejected by BootROM (status 0x${hexByte(status)})`);
 }
 
 export { ChipDatabase } from './device.js';

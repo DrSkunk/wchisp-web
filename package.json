@@ -21,6 +21,7 @@
   ],
   "scripts": {
     "build": "rolldown -c",
+    "test": "npm run build && node --test",
     "serve": "npx serve . -p 8294",
     "dev": "npx concurrently \"tsc -p tsconfig.json --watch\" \"npm run serve\"",
     "prepublishOnly": "npm run build"
